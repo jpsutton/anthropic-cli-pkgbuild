@@ -1,0 +1,37 @@
+# Full build on pull requests into main: the package, built in a clean archlinux
+# container (tests included). Nothing is signed here. release.yml takes the
+# artifact of the final PR head, signs it and publishes it without rebuilding.
+# workflow_dispatch runs it on any branch, for testing the build itself.
+name: build
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# staging is the head of the staging -> main pull request, so every merge into
+# staging pushes to it and starts a new build. Only the newest head matters.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  arch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src archlinux:base-devel \
+            scripts/ci/build-arch.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anthropic-cli-arch
+          path: out/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

@@ -1,0 +1,69 @@
+# Checks on every pull request (into staging and into main). Kept to seconds:
+# shellcheck, namcap, actionlint, and makepkg parsing the PKGBUILD and verifying
+# the source checksum, with no build. build.yml does the build for pull requests
+# into main.
+name: checks
+
+on:
+  pull_request:
+    branches: [staging, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # main only takes what staging has: changes go feature branch -> staging -> main.
+  source-branch:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull requests into main must come from staging
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$HEAD_REF" != staging ] || [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::main takes pull requests from staging only (this one is from $HEAD_REPO:$HEAD_REF)"
+            exit 1
+          fi
+
+  # A release is tagged v<pkgver>-<pkgrel>, so a pull request into main needs a
+  # version that has not been released yet.
+  version:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The version is new
+        run: |
+          version=$(scripts/ci/version.sh)
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "::error::v$version is already released; raise pkgrel (packaging change) or pkgver (upstream release) in PKGBUILD"
+            exit 1
+          fi
+          echo "Releases as v$version" >> "$GITHUB_STEP_SUMMARY"
+
+  static:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 10
+    steps:
+      - name: Install git (for checkout)
+        run: pacman -Syu --noconfirm --needed git >/dev/null
+      - uses: actions/checkout@v4
+      - run: scripts/ci/check.sh
+
+  actionlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker://rhysd/actionlint:latest
+        with:
+          args: -color

@@ -1,0 +1,54 @@
+# Track upstream: when anthropics/anthropic-cli has a release newer than staging's
+# pkgver, open a pull request into staging that bumps PKGBUILD (pkgver, pkgrel=1,
+# checksum). Merge it, then open staging -> main to release.
+#
+# Pull requests that GITHUB_TOKEN creates do not start workflows, so this starts
+# checks.yml on the new branch itself; its result still shows on the pull request.
+name: upstream
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: staging
+
+      - name: Bump PKGBUILD
+        run: |
+          set -euo pipefail
+          latest=$(gh release view -R anthropics/anthropic-cli --json tagName -q .tagName)
+          latest=${latest#v}
+          current=$(sed -n 's/^pkgver=//p' PKGBUILD)
+          echo "upstream $latest, packaged $current"
+          if [ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -n 1)" = "$current" ]; then
+            echo "Up to date" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="feat/upstream-$latest"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "$branch already exists" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          scripts/ci/bump.sh "$latest"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git commit -am "Update to upstream $latest"
+          git push origin "$branch"
+          gh pr create --base staging --head "$branch" \
+            --title "Update to upstream $latest" \
+            --body "Upstream released [v$latest](https://github.com/anthropics/anthropic-cli/releases/tag/v$latest). Bumps \`pkgver\`, resets \`pkgrel\` to 1 and updates the source checksum."
+          gh workflow run checks.yml --ref "$branch"
