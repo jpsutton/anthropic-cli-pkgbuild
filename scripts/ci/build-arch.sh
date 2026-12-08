@@ -12,6 +12,6 @@ pacman -Syu --noconfirm --needed base-devel git >/dev/null
 id builder >/dev/null 2>&1 || useradd -m builder
 echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
 chown -R builder: "$PWD"
-su builder -c 'git config --global --add safe.directory "*" \
-  && PKGDEST="$PWD/out" makepkg --syncdeps --clean --noconfirm'
+su builder -c "git config --global --add safe.directory '*' \
+  && cd '$PWD' && PKGDEST='$PWD/out' makepkg --syncdeps --clean --noconfirm"
 ls -la out
