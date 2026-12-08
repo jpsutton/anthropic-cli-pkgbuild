@@ -8,6 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 pacman -Syu --noconfirm --needed base-devel git namcap shellcheck >/dev/null
 
+git config --global --add safe.directory "$PWD"
 scripts/ci/version.sh >/dev/null
 mapfile -t scripts < <(git ls-files '*.sh')
 shellcheck -x "${scripts[@]}"
