@@ -1,0 +1,5 @@
+/src/
+/pkg/
+/out/
+*.pkg.tar.*
+*.tar.gz
