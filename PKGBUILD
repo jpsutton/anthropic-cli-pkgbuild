@@ -6,7 +6,7 @@
 # pkgver, pkgrel and the checksum when upstream tags a new release.
 
 pkgname=anthropic-cli
-pkgver=2.17.0
+pkgver=2.18.0
 pkgrel=1
 pkgdesc="The CLI for the Claude API (ant)"
 arch=('x86_64')
@@ -18,7 +18,7 @@ makedepends=('go')
 conflicts=('ant')
 options=(!lto !debug)
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('537f9eb4cff0f90e1a41d31331ff583804fc73a0c58d04a91bd618b31a2b7661')
+sha256sums=('8b9015c1ae6435054698b33251f6478623347290639092aa7db4eef695bc15a4')
 
 prepare() {
   cd "$pkgname-$pkgver"
